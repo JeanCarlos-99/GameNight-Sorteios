@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { dbManager } from './database';
-import type { DatabaseProvider, Event, Participant, Prize, Raffle, RaffleWithDetails, Winner, SupabaseConfig } from './database';
+import type { DatabaseProvider, Event, Participant, Prize, Raffle, RaffleWithDetails, Winner, WinnerShowcase, EventPhoto, SupabaseConfig } from './database';
 
 export class SupabaseDatabaseProvider implements DatabaseProvider {
   public readonly isMock = false;
@@ -314,6 +314,84 @@ export class SupabaseDatabaseProvider implements DatabaseProvider {
 
     if (error) throw error;
     return (data || []).map(d => d.participants).filter(Boolean) as unknown as Participant[];
+  }
+
+  // --- GALERIA PÚBLICA DE GANHADORES ---
+  async listShowcase(eventId: string): Promise<WinnerShowcase[]> {
+    const { data, error } = await this.client
+      .from('winner_showcase')
+      .select('*')
+      .eq('event_id', eventId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  async addShowcase(item: Omit<WinnerShowcase, 'id' | 'created_at'>): Promise<WinnerShowcase> {
+    const { data, error } = await this.client
+      .from('winner_showcase')
+      .insert([item])
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async deleteShowcase(id: string): Promise<void> {
+    const { error } = await this.client
+      .from('winner_showcase')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+  }
+
+  // --- FOTOS DO CARROSSEL ---
+  async listEventPhotos(eventId: string): Promise<EventPhoto[]> {
+    const { data, error } = await this.client
+      .from('event_photos')
+      .select('*')
+      .eq('event_id', eventId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  async addEventPhoto(item: Omit<EventPhoto, 'id' | 'created_at'>): Promise<EventPhoto> {
+    const { data, error } = await this.client
+      .from('event_photos')
+      .insert([item])
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async deleteEventPhoto(id: string): Promise<void> {
+    const { error } = await this.client
+      .from('event_photos')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+  }
+
+  // --- UPLOAD DE FOTOS (bucket público "gallery"; só admin consegue enviar) ---
+  async uploadImage(file: Blob): Promise<string> {
+    const path = `${crypto.randomUUID()}.jpg`;
+    const { error } = await this.client.storage
+      .from('gallery')
+      .upload(path, file, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+
+    if (error) {
+      throw new Error('Não foi possível enviar a foto: ' + error.message);
+    }
+    const { data } = this.client.storage.from('gallery').getPublicUrl(path);
+    return data.publicUrl;
   }
 
   // --- MÉTODOS DE CONFIGURAÇÃO DE CREDENCIAIS ---

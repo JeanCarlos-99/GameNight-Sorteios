@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { EventProvider } from './context/EventContext';
 import { authService } from './services/auth';
 import type { AdminUser } from './services/auth';
@@ -16,9 +16,15 @@ import RaffleScreen from './views/RaffleScreen/RaffleScreen';
 import History from './views/History/History';
 import Login from './views/Admin/Login';
 import Config from './views/Admin/Config';
+import PublicHome from './views/Public/PublicHome';
+import Showcase from './views/Showcase/Showcase';
+
+// Telas que só administradores logados podem abrir. (Esta trava é de interface;
+// a proteção real dos dados está nas regras do banco — ver supabase_setup.sql.)
+const ADMIN_VIEWS = ['dashboard', 'participants', 'prizes', 'raffles', 'history', 'showcase', 'config', 'raffle-screen'];
 
 export const App: React.FC = () => {
-  const [currentView, setView] = useState<string>('dashboard');
+  const [currentView, setView] = useState<string>('public');
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
 
   // Estados de Sorteio Ativo (Modo Apresentação)
@@ -31,10 +37,24 @@ export const App: React.FC = () => {
   
   const [activeEligibleParticipants, setActiveEligibleParticipants] = useState<Participant[]>([]);
 
+  const prevUserRef = useRef<AdminUser | null>(null);
+
   useEffect(() => {
     // Inscrever-se nas mudanças de autenticação
     const unsubscribe = authService.subscribe(user => {
+      const wasLoggedOut = prevUserRef.current === null;
+      prevUserRef.current = user;
       setAdminUser(user);
+      if (user && wasLoggedOut) {
+        // Sessão restaurada ou login concluído: sai da página pública/login
+        setView(v => (v === 'public' || v === 'login' ? 'dashboard' : v));
+      }
+      if (!user) {
+        // Sessão encerrada/expirada: volta para a página pública
+        setActiveRaffleData(null);
+        setActiveEligibleParticipants([]);
+        setView(v => (ADMIN_VIEWS.includes(v) ? 'public' : v));
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -46,7 +66,7 @@ export const App: React.FC = () => {
   const handleLogout = async () => {
     if (window.confirm('Deseja realmente sair da administração?')) {
       await authService.signOut();
-      setView('dashboard');
+      setView('public');
     }
   };
 
@@ -67,6 +87,36 @@ export const App: React.FC = () => {
 
   const isAdmin = adminUser !== null;
 
+  // Visitante (sem login): só a página pública e a tela de login
+  if (!isAdmin) {
+    return (
+      <EventProvider>
+        {currentView === 'login' ? (
+          <Login onLoginSuccess={handleLoginSuccess} onCancel={() => setView('public')} />
+        ) : (
+          <PublicHome
+            isAdmin={false}
+            onLoginClick={() => setView('login')}
+            onBackToPanel={() => setView('dashboard')}
+          />
+        )}
+      </EventProvider>
+    );
+  }
+
+  // Administrador vendo a página pública (pré-visualização)
+  if (currentView === 'public') {
+    return (
+      <EventProvider>
+        <PublicHome
+          isAdmin
+          onLoginClick={() => setView('login')}
+          onBackToPanel={() => setView('dashboard')}
+        />
+      </EventProvider>
+    );
+  }
+
   // Renderização condicional da View Ativa
   const renderActiveView = () => {
     switch (currentView) {
@@ -86,6 +136,8 @@ export const App: React.FC = () => {
         );
       case 'history':
         return <History />;
+      case 'showcase':
+        return <Showcase setView={setView} />;
       case 'login':
         return <Login onLoginSuccess={handleLoginSuccess} onCancel={() => setView('dashboard')} />;
       case 'config':

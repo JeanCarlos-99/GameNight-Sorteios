@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useEvent } from '../../context/EventContext';
 import { dbManager } from '../../services/database';
 import type { Prize } from '../../services/database';
+import ImageUploader from '../../components/ImageUploader';
 import { 
   Gift, Plus, Edit2, Trash2, ShieldAlert, Check, 
-  AlertCircle, Image as ImageIcon
+  AlertCircle
 } from 'lucide-react';
 
 interface PrizesProps {
@@ -323,20 +324,11 @@ export const Prizes: React.FC<PrizesProps> = ({ isAdmin, setView: _setView }) =>
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">URL da Imagem (Opcional)</label>
-                  <div style={{ position: 'relative' }}>
-                    <ImageIcon size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                    <input
-                      type="url"
-                      className="form-control"
-                      style={{ paddingLeft: '2.5rem' }}
-                      placeholder="https://exemplo.com/imagem.jpg"
-                      value={formData.image_url}
-                      onChange={e => setFormData({ ...formData, image_url: e.target.value })}
-                    />
-                  </div>
-                </div>
+                <ImageUploader
+                  label="Foto do Prêmio (Opcional)"
+                  value={formData.image_url}
+                  onChange={url => setFormData({ ...formData, image_url: url })}
+                />
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowAddEditModal(false)} disabled={formLoading}>

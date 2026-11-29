@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# GameNight — Sorteios
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite, banco e login no Supabase, hospedagem no Netlify.
 
-Currently, two official plugins are available:
+## O que cada pessoa vê
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Quem | O que acessa |
+|---|---|
+| Visitante (sem login) | Página pública: prêmios (com foto) e galeria de ganhadores (foto + nome de exibição + prêmio) |
+| Administrador (login + senha) | Painel completo: participantes (nome, telefone, CPF, e-mail), sorteios, histórico, prêmios, galeria pública |
 
-## React Compiler
+A proteção real está no banco (`supabase_setup.sql`, regras RLS): os cadastros só são
+entregues a quem estiver na tabela `admins`. Esconder telas no site não bastaria.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Configuração do Supabase (uma vez)
 
-## Expanding the Oxlint configuration
+1. Supabase → SQL Editor → cole e rode `supabase_setup.sql` (pode rodar em banco já existente).
+2. Authentication → Users → **Add user** (e-mail + senha, marque *Auto Confirm*).
+3. No SQL Editor rode (com o seu e-mail):
+   ```sql
+   INSERT INTO public.admins (user_id, email)
+   SELECT id, email FROM auth.users WHERE email = 'SEU_EMAIL_AQUI'
+   ON CONFLICT (user_id) DO NOTHING;
+   ```
+4. Authentication → Sign In / Providers → desligue **Allow new users to sign up**.
+5. No Netlify defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` e faça novo deploy.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Rodar localmente
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+npm install
+npm run dev
+```
+Sem as variáveis de ambiente o app abre em **modo local de demonstração** (dados só no navegador;
+login de teste `admin@gamenight.com` / `gamenight2026`). Em produção, sempre configure o Supabase.

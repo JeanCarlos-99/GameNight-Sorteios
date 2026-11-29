@@ -1,5 +1,5 @@
 import { dbManager } from './database';
-import type { DatabaseProvider, Event, Participant, Prize, Raffle, RaffleWithDetails, Winner, SupabaseConfig } from './database';
+import type { DatabaseProvider, Event, Participant, Prize, Raffle, RaffleWithDetails, Winner, WinnerShowcase, EventPhoto, SupabaseConfig } from './database';
 
 // Participantes de Exemplo para a importação simulada (100 participantes gamer)
 export const MOCK_REGISTRATIONS_POOL = Array.from({ length: 100 }).map((_, index) => {
@@ -178,6 +178,12 @@ export class MockDatabaseProvider implements DatabaseProvider {
 
     const raffles = this.getList<Raffle>('gn_raffles').filter(r => r.event_id !== id);
     this.setList('gn_raffles', raffles);
+
+    const showcase = this.getList<WinnerShowcase>('gn_showcase').filter(i => i.event_id !== id);
+    this.setList('gn_showcase', showcase);
+
+    const photos = this.getList<EventPhoto>('gn_event_photos').filter(i => i.event_id !== id);
+    this.setList('gn_event_photos', photos);
   }
 
   // --- PARTICIPANTES ---
@@ -420,6 +426,62 @@ export class MockDatabaseProvider implements DatabaseProvider {
 
     const participants = this.getList<Participant>('gn_participants');
     return participants.filter(p => raffleParticipants.includes(p.id));
+  }
+
+  // --- GALERIA PÚBLICA DE GANHADORES ---
+  async listShowcase(eventId: string): Promise<WinnerShowcase[]> {
+    return this.getList<WinnerShowcase>('gn_showcase')
+      .filter(i => i.event_id === eventId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async addShowcase(item: Omit<WinnerShowcase, 'id' | 'created_at'>): Promise<WinnerShowcase> {
+    const list = this.getList<WinnerShowcase>('gn_showcase');
+    const created: WinnerShowcase = {
+      ...item,
+      id: `shw-${Math.random().toString(36).substr(2, 9)}`,
+      created_at: new Date().toISOString()
+    };
+    list.push(created);
+    this.setList('gn_showcase', list);
+    return created;
+  }
+
+  async deleteShowcase(id: string): Promise<void> {
+    this.setList('gn_showcase', this.getList<WinnerShowcase>('gn_showcase').filter(i => i.id !== id));
+  }
+
+  // --- FOTOS DO CARROSSEL ---
+  async listEventPhotos(eventId: string): Promise<EventPhoto[]> {
+    return this.getList<EventPhoto>('gn_event_photos')
+      .filter(i => i.event_id === eventId)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
+
+  async addEventPhoto(item: Omit<EventPhoto, 'id' | 'created_at'>): Promise<EventPhoto> {
+    const list = this.getList<EventPhoto>('gn_event_photos');
+    const created: EventPhoto = {
+      ...item,
+      id: `evp-${Math.random().toString(36).substr(2, 9)}`,
+      created_at: new Date().toISOString()
+    };
+    list.push(created);
+    this.setList('gn_event_photos', list);
+    return created;
+  }
+
+  async deleteEventPhoto(id: string): Promise<void> {
+    this.setList('gn_event_photos', this.getList<EventPhoto>('gn_event_photos').filter(i => i.id !== id));
+  }
+
+  // No modo local a foto vira um data URL (já reduzida) guardada no navegador
+  async uploadImage(file: Blob): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+      reader.readAsDataURL(file);
+    });
   }
 
   // --- CONFIGURAÇÃO SUPABASE ---

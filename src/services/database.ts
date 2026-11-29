@@ -70,6 +70,28 @@ export interface RaffleWithDetails extends Raffle {
   participantsCount: number;
 }
 
+// Galeria pública de ganhadores (só o que o admin escolhe publicar;
+// não tem ligação com a tabela de participantes)
+export interface WinnerShowcase {
+  id: string;
+  event_id: string;
+  prize_id?: string | null;
+  prize_name?: string | null;
+  winner_name: string;
+  photo_url?: string | null;
+  caption?: string | null;
+  created_at: string;
+}
+
+// Fotos do carrossel da página inicial
+export interface EventPhoto {
+  id: string;
+  event_id: string;
+  photo_url: string;
+  caption?: string | null;
+  created_at: string;
+}
+
 // Configurações do Supabase no Frontend
 export interface SupabaseConfig {
   url: string;
@@ -104,6 +126,19 @@ export interface DatabaseProvider {
   recordWinner(winner: Omit<Winner, 'id' | 'drawn_at'>): Promise<Winner>;
   getRaffleEligibleParticipants(raffleId: string): Promise<Participant[]>;
   
+  // Galeria pública de ganhadores
+  listShowcase(eventId: string): Promise<WinnerShowcase[]>;
+  addShowcase(item: Omit<WinnerShowcase, 'id' | 'created_at'>): Promise<WinnerShowcase>;
+  deleteShowcase(id: string): Promise<void>;
+
+  // Fotos do carrossel
+  listEventPhotos(eventId: string): Promise<EventPhoto[]>;
+  addEventPhoto(item: Omit<EventPhoto, 'id' | 'created_at'>): Promise<EventPhoto>;
+  deleteEventPhoto(id: string): Promise<void>;
+
+  // Upload de imagem (retorna a URL pública / data URL no modo local)
+  uploadImage(file: Blob): Promise<string>;
+
   // Configuração Supabase Dinâmica
   getSupabaseConfig(): SupabaseConfig | null;
   setSupabaseConfig(config: SupabaseConfig | null): void;

@@ -4,7 +4,7 @@ import { dbManager } from '../services/database';
 import { 
   LayoutDashboard, Users, Gift, PlusCircle, History, 
   Settings, LogOut, ChevronDown, Sparkles, Terminal,
-  Trophy, ExternalLink
+  Trophy, ExternalLink, Eye, Camera
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -38,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, adminEma
     { id: 'participants', name: 'Participantes', icon: Users },
     { id: 'prizes', name: 'Prêmios', icon: Gift },
     { id: 'history', name: 'Histórico', icon: History },
+    { id: 'showcase', name: 'Galeria Pública', icon: Camera },
   ];
 
   return (
@@ -127,6 +128,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, adminEma
         >
           <PlusCircle size={18} />
           <span>Criar Sorteio</span>
+        </button>
+
+        <button className="nav-link" onClick={() => setView('public')} title="Ver como os visitantes enxergam o site">
+          <Eye size={18} />
+          <span>Ver Página Pública</span>
         </button>
 
         <a
