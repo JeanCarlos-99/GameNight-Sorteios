@@ -38,7 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, adminEma
     { id: 'participants', name: 'Participantes', icon: Users },
     { id: 'prizes', name: 'Prêmios', icon: Gift },
     { id: 'history', name: 'Histórico', icon: History },
-    { id: 'showcase', name: 'Galeria Pública', icon: Camera },
+    { id: 'showcase', name: 'Galeria e Fotos', icon: Camera },
   ];
 
   return (

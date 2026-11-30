@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles, Gift, Trophy, ShieldAlert, ArrowLeft, CalendarDays, PartyPopper, Camera } from 'lucide-react';
+import { Gamepad2, Gift, Trophy, ShieldAlert, ArrowLeft, PartyPopper, Camera, ExternalLink, MessageCircle, AtSign, X } from 'lucide-react';
 import { useEvent } from '../../context/EventContext';
 import { dbManager } from '../../services/database';
 import type { EventPhoto, Prize, WinnerShowcase } from '../../services/database';
@@ -12,7 +12,19 @@ interface PublicHomeProps {
   onBackToPanel: () => void;
 }
 
+// Links do evento (iguais aos do site gamenight018.lovable.app)
+const LINKS = {
+  evento: 'https://gamenight018.lovable.app/',
+  campeonatos: 'https://gamenightcomp.netlify.app/',
+  instagram: 'https://www.instagram.com/game_night018/',
+  whatsapp: 'https://wa.me/18997459460?text=' + encodeURIComponent('Olá! Tudo bem? Tenho interesse em participar do evento GameNight 🎮!')
+};
+
+// Tempo de cada foto no carrossel (em milissegundos). 3000 = 3 segundos; para trocar a cada 1 segundo, use 1000.
+const CAROUSEL_INTERVAL_MS = 3000;
+
 const isAvailable = (p: Prize) => p.status === 'available' && p.quantity > 0;
+const num = (n: number) => String(n).padStart(2, '0');
 
 // Página aberta a qualquer visitante. Só consulta dados feitos para serem públicos:
 // eventos, prêmios, fotos e a galeria de ganhadores. Nunca toca na tabela de participantes.
@@ -23,7 +35,7 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
   const [photos, setPhotos] = useState<EventPhoto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [zoom, setZoom] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<{ url: string; caption?: string | null } | null>(null);
 
   useEffect(() => {
     if (!activeEvent) {
@@ -60,6 +72,14 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
     };
   }, [activeEvent]);
 
+  // Esc fecha a foto ampliada
+  useEffect(() => {
+    if (!zoom) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setZoom(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom]);
+
   const available = useMemo(() => prizes.filter(isAvailable), [prizes]);
   const drawn = useMemo(() => prizes.filter(p => !isAvailable(p)), [prizes]);
 
@@ -72,26 +92,32 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
     return map;
   }, [showcase]);
 
-  // Carrossel: fotos escolhidas pelo admin; se não houver, usa fotos de prêmios e ganhadores
+  // Carrossel = fotos dos prêmios JÁ ENTREGUES: as que o admin anexou + as fotos dos ganhadores publicados.
+  // (Os prêmios que ainda vão ser sorteados aparecem na seção de prêmios, com a foto do cadastro.)
   const slides: CarouselSlide[] = useMemo(() => {
-    if (photos.length > 0) return photos.map(p => ({ url: p.photo_url, caption: p.caption }));
-    const fromWinners = showcase.filter(w => w.photo_url).map(w => ({ url: w.photo_url as string, caption: `${w.winner_name}${w.prize_name ? ' — ' + w.prize_name : ''}` }));
-    const fromPrizes = prizes.filter(p => p.image_url).map(p => ({ url: p.image_url as string, caption: p.name }));
-    return [...fromWinners, ...fromPrizes];
-  }, [photos, showcase, prizes]);
+    const list: CarouselSlide[] = photos.map(p => ({ url: p.photo_url, caption: p.caption }));
+    showcase.forEach(w => {
+      if (w.photo_url) {
+        list.push({ url: w.photo_url, caption: `${w.winner_name}${w.prize_name ? ' — ' + w.prize_name : ''}` });
+      }
+    });
+    const seen = new Set<string>();
+    return list.filter(s => (seen.has(s.url) ? false : (seen.add(s.url), true)));
+  }, [photos, showcase]);
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  const renderPrizeCard = (p: Prize, done: boolean) => {
+  const renderPrizeCard = (p: Prize, done: boolean, i: number) => {
     const winners = winnersByPrize[p.id] || [];
     return (
       <article key={p.id} className={`gn-card ${done ? 'gn-card-done' : ''}`}>
         <div
           className="gn-card-photo"
-          onClick={() => p.image_url && setZoom(p.image_url)}
+          onClick={() => p.image_url && setZoom({ url: p.image_url, caption: p.name })}
           style={{ cursor: p.image_url ? 'zoom-in' : 'default' }}
         >
           {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <Gift size={44} className="gn-card-placeholder" />}
+          <span className="gn-card-num">{num(i + 1)}</span>
           <span className={`gn-card-badge ${done ? 'done' : 'open'}`}>{done ? 'Já sorteado' : 'Disponível'}</span>
         </div>
         <div className="gn-card-body">
@@ -116,9 +142,9 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
 
       <header className="gn-public-header">
         <div className="gn-public-brand">
-          <Sparkles size={26} className="neon-icon-pink" />
+          <Gamepad2 size={28} className="neon-icon-pink" />
           <div>
-            <h1>GAMENIGHT</h1>
+            <h1>GAME NIGHT</h1>
             <span>Sorteios</span>
           </div>
         </div>
@@ -126,6 +152,7 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
         {activeEvent && (
           <nav className="gn-public-nav" aria-label="Seções">
             <button onClick={() => scrollTo('premios')}>Prêmios</button>
+            {slides.length > 0 && <button onClick={() => scrollTo('entregues')}>Entregues</button>}
             <button onClick={() => scrollTo('ganhadores')}>Ganhadores</button>
           </nav>
         )}
@@ -143,6 +170,9 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
               ))}
             </select>
           )}
+          <a className="btn btn-secondary btn-sm gn-hide-mobile" href={LINKS.evento} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={14} /> O evento
+          </a>
           {isAdmin ? (
             <button className="btn btn-secondary btn-sm" onClick={onBackToPanel}>
               <ArrowLeft size={14} /> Voltar ao painel
@@ -157,7 +187,7 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
 
       <main className="gn-public-main">
         {loadingEvents || loading ? (
-          <div className="gn-public-empty">Carregando...</div>
+          <div className="gn-public-empty gn-loading">LOADING...</div>
         ) : !activeEvent ? (
           <div className="gn-public-empty">
             <Trophy size={40} style={{ opacity: 0.3 }} />
@@ -166,50 +196,63 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
         ) : (
           <>
             <section className="gn-hero">
-              <span className="gn-hero-kicker"><PartyPopper size={14} /> Bem-vindo à GameNight</span>
+              <span className="gn-hero-kicker"><PartyPopper size={14} /> Press start</span>
+              <p className="gn-hero-eyebrow">// Sorteios Game Night</p>
               <h2>{activeEvent.name}</h2>
-              <p>Veja os prêmios que estão em jogo e quem já levou o seu para casa.</p>
+              <p>A sorte também faz parte do jogo. Veja os prêmios que estão em jogo e quem já levou o seu para casa.</p>
 
               <div className="gn-stats">
-                <div className="gn-stat"><strong>{available.length}</strong><span>Disponíveis</span></div>
-                <div className="gn-stat"><strong>{drawn.length}</strong><span>Já sorteados</span></div>
-                <div className="gn-stat"><strong>{showcase.length}</strong><span>Ganhadores</span></div>
+                <div className="gn-stat"><strong>{num(available.length)}</strong><span>Em jogo</span></div>
+                <div className="gn-stat"><strong>{num(drawn.length)}</strong><span>Já sorteados</span></div>
+                <div className="gn-stat"><strong>{num(showcase.length)}</strong><span>Ganhadores</span></div>
               </div>
 
               <div className="gn-hero-actions">
                 <button className="btn btn-primary" onClick={() => scrollTo('premios')}><Gift size={16} /> Ver prêmios</button>
-                <button className="btn btn-secondary" onClick={() => scrollTo('ganhadores')}><Trophy size={16} /> Ver ganhadores</button>
+                {slides.length > 0 ? (
+                  <button className="btn btn-secondary" onClick={() => scrollTo('entregues')}><Camera size={16} /> Ver entregas</button>
+                ) : (
+                  <button className="btn btn-secondary" onClick={() => scrollTo('ganhadores')}><Trophy size={16} /> Ver ganhadores</button>
+                )}
               </div>
             </section>
 
             {error && <div className="alert-box error" style={{ marginBottom: '1.5rem' }}><span>{error}</span></div>}
 
-            {slides.length > 0 && (
-              <section className="gn-section">
-                <h3 className="gn-section-title"><Camera size={20} className="neon-icon-cyan" /> Momentos GameNight</h3>
-                <PhotoCarousel slides={slides} intervalMs={3000} />
-              </section>
-            )}
-
             <section className="gn-section" id="premios">
-              <h3 className="gn-section-title"><Gift size={20} className="neon-icon-pink" /> Prêmios disponíveis <em>{available.length}</em></h3>
+              <p className="gn-eyebrow">// Player 1 ready</p>
+              <h3 className="gn-section-title"><Gift size={20} className="neon-icon-pink" /> Prêmios em jogo <em>{available.length}</em></h3>
               {available.length === 0 ? (
                 <div className="gn-public-empty">
                   {prizes.length === 0 ? 'Os prêmios serão divulgados em breve.' : 'Todos os prêmios já foram sorteados!'}
                 </div>
               ) : (
-                <div className="gn-card-grid">{available.map(p => renderPrizeCard(p, false))}</div>
+                <div className="gn-card-grid">{available.map((p, i) => renderPrizeCard(p, false, i))}</div>
               )}
             </section>
 
+            {slides.length > 0 && (
+              <section className="gn-section" id="entregues">
+                <p className="gn-eyebrow">// Replay</p>
+                <h3 className="gn-section-title"><Camera size={20} className="neon-icon-cyan" /> Prêmios já entregues <em>{slides.length}</em></h3>
+                <PhotoCarousel
+                  slides={slides}
+                  intervalMs={CAROUSEL_INTERVAL_MS}
+                  onSlideClick={s => setZoom({ url: s.url, caption: s.caption })}
+                />
+              </section>
+            )}
+
             {drawn.length > 0 && (
               <section className="gn-section">
-                <h3 className="gn-section-title"><CalendarDays size={20} className="neon-icon-yellow" /> Prêmios já sorteados <em>{drawn.length}</em></h3>
-                <div className="gn-card-grid">{drawn.map(p => renderPrizeCard(p, true))}</div>
+                <p className="gn-eyebrow">// Game over (para eles)</p>
+                <h3 className="gn-section-title"><Trophy size={20} className="neon-icon-yellow" /> Prêmios já sorteados <em>{drawn.length}</em></h3>
+                <div className="gn-card-grid">{drawn.map((p, i) => renderPrizeCard(p, true, i))}</div>
               </section>
             )}
 
             <section className="gn-section" id="ganhadores">
+              <p className="gn-eyebrow">// Hall da fama</p>
               <h3 className="gn-section-title"><Trophy size={20} className="neon-icon-yellow" /> Ganhadores <em>{showcase.length}</em></h3>
               {showcase.length === 0 ? (
                 <div className="gn-public-empty">Os ganhadores aparecerão aqui depois dos sorteios.</div>
@@ -219,7 +262,7 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
                     <article key={w.id} className="gn-card gn-card-winner">
                       <div
                         className="gn-card-photo"
-                        onClick={() => w.photo_url && setZoom(w.photo_url)}
+                        onClick={() => w.photo_url && setZoom({ url: w.photo_url, caption: w.winner_name })}
                         style={{ cursor: w.photo_url ? 'zoom-in' : 'default' }}
                       >
                         {w.photo_url ? <img src={w.photo_url} alt={`Ganhador: ${w.winner_name}`} loading="lazy" /> : <Trophy size={44} className="gn-card-placeholder" />}
@@ -235,15 +278,48 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
                 </div>
               )}
             </section>
+
+            <section className="gn-cta">
+              <p className="gn-eyebrow">// Ready for the next round?</p>
+              <h3>Seu lugar na próxima Game Night</h3>
+              <p>Chame a gente no WhatsApp para reservar seu ingresso e concorrer aos próximos prêmios.</p>
+              <div className="gn-hero-actions">
+                <a className="btn btn-primary" href={LINKS.whatsapp} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle size={16} /> Reservar meu ingresso
+                </a>
+                <a className="btn btn-secondary" href={LINKS.campeonatos} target="_blank" rel="noopener noreferrer">
+                  <Gamepad2 size={16} /> Lives e campeonatos
+                </a>
+                <a className="btn btn-secondary" href={LINKS.instagram} target="_blank" rel="noopener noreferrer">
+                  <AtSign size={16} /> Instagram
+                </a>
+              </div>
+            </section>
           </>
         )}
       </main>
 
-      <footer className="gn-public-footer">GameNight &middot; Boa sorte e bons jogos!</footer>
+      <div className="gn-marquee" aria-hidden="true">
+        <div className="gn-marquee-track">
+          {[0, 1].map(k => (
+            <span key={k}>JOGUE ✦ COMPITA ✦ CONECTE-SE ✦ DIVIRTA-SE ✦ REPITA ✦&nbsp;</span>
+          ))}
+        </div>
+      </div>
+
+      <footer className="gn-public-footer">
+        <strong>GAME NIGHT</strong> &middot; Dracena &middot; SP
+        <br />
+        &copy; {new Date().getFullYear()} Game Night. Continue jogando.
+      </footer>
 
       {zoom && (
-        <div className="gn-lightbox" onClick={() => setZoom(null)} role="dialog" aria-modal="true">
-          <img src={zoom} alt="Foto ampliada" />
+        <div className="gn-lightbox" onClick={() => setZoom(null)} role="dialog" aria-modal="true" aria-label="Foto ampliada">
+          <button className="gn-lightbox-close" onClick={() => setZoom(null)} aria-label="Fechar"><X size={22} /></button>
+          <figure onClick={e => e.stopPropagation()}>
+            <img src={zoom.url} alt={zoom.caption || 'Foto ampliada'} />
+            {zoom.caption && <figcaption>{zoom.caption}</figcaption>}
+          </figure>
         </div>
       )}
     </div>

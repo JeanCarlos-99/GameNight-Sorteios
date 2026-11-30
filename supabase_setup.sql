@@ -194,8 +194,11 @@ CREATE POLICY "Admin gerencia ganhadores" ON public.winners
 -- ==============================================================================
 -- FOTOS (Supabase Storage) — bucket público para leitura, upload só de admin
 -- ==============================================================================
+-- file_size_limit NULL = sem limite no bucket. As fotos já chegam aqui reduzidas pelo site
+-- (poucas centenas de KB), então o único teto que sobra é o "Upload file size limit" global
+-- do projeto (Supabase > Storage > Settings; o plano gratuito permite até 50 MB por arquivo).
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('gallery', 'gallery', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp'])
+VALUES ('gallery', 'gallery', true, NULL, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO UPDATE
     SET public = true,
         file_size_limit = EXCLUDED.file_size_limit,

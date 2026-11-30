@@ -372,12 +372,27 @@ export class SupabaseDatabaseProvider implements DatabaseProvider {
   }
 
   async deleteEventPhoto(id: string): Promise<void> {
+    const { data: row } = await this.client
+      .from('event_photos')
+      .select('photo_url')
+      .eq('id', id)
+      .maybeSingle();
+
     const { error } = await this.client
       .from('event_photos')
       .delete()
       .eq('id', id);
 
     if (error) throw error;
+
+    // Também apaga o arquivo no Storage para não acumular fotos esquecidas (se falhar, não atrapalha)
+    const marker = '/gallery/';
+    const url: string | undefined = row?.photo_url;
+    const at = url ? url.indexOf(marker) : -1;
+    if (url && at >= 0) {
+      const path = decodeURIComponent(url.slice(at + marker.length).split('?')[0]);
+      await this.client.storage.from('gallery').remove([path]).catch(() => undefined);
+    }
   }
 
   // --- UPLOAD DE FOTOS (bucket público "gallery"; só admin consegue enviar) ---

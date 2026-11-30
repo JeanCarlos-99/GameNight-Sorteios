@@ -8,28 +8,35 @@ export interface CarouselSlide {
 
 interface PhotoCarouselProps {
   slides: CarouselSlide[];
-  intervalMs?: number;
+  intervalMs?: number; // tempo de cada foto (padrão 3 s)
+  onSlideClick?: (slide: CarouselSlide) => void;
 }
 
-// Troca de foto sozinho a cada 3 s (pausa com o mouse em cima ou ao tocar),
-// e o visitante pode usar as setas, os pontinhos ou deslizar o dedo.
-export const PhotoCarousel: React.FC<PhotoCarouselProps> = ({ slides, intervalMs = 3000 }) => {
+const pad = (n: number) => String(n).padStart(3, '0');
+
+// Troca de foto sozinho (pausa com o mouse em cima ou ao tocar); também dá para usar
+// as setas do site, as setas do teclado ou deslizar o dedo. Só as fotos próximas da
+// atual são carregadas, então funciona bem mesmo com dezenas de fotos.
+export const PhotoCarousel: React.FC<PhotoCarouselProps> = ({ slides, intervalMs = 3000, onSlideClick }) => {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchX = useRef<number | null>(null);
   const count = slides.length;
 
-  const go = useCallback((next: number) => {
-    if (count === 0) return;
-    setIndex(((next % count) + count) % count);
-  }, [count]);
+  const go = useCallback(
+    (next: number) => {
+      if (count === 0) return;
+      setIndex(((next % count) + count) % count);
+    },
+    [count]
+  );
 
-  // Se a lista mudar (troca de evento), volta para a primeira foto
+  // Se a lista mudar (troca de evento ou fotos novas), volta para a primeira foto
   useEffect(() => {
     setIndex(0);
   }, [count]);
 
-  // Depende de `index`: qualquer troca manual reinicia a contagem dos 3 s
+  // Depende de `index`: qualquer troca manual reinicia a contagem
   useEffect(() => {
     if (paused || count < 2) return;
     const t = window.setTimeout(() => go(index + 1), intervalMs);
@@ -51,6 +58,12 @@ export const PhotoCarousel: React.FC<PhotoCarouselProps> = ({ slides, intervalMs
     setPaused(false);
   };
 
+  // Distância circular até a foto atual (para decidir quais carregar)
+  const near = (i: number) => {
+    const d = Math.abs(i - index);
+    return Math.min(d, count - d) <= 2;
+  };
+
   return (
     <div
       className="gn-carousel"
@@ -58,17 +71,41 @@ export const PhotoCarousel: React.FC<PhotoCarouselProps> = ({ slides, intervalMs
       onMouseLeave={() => setPaused(false)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
+      onKeyDown={e => {
+        if (e.key === 'ArrowLeft') go(index - 1);
+        if (e.key === 'ArrowRight') go(index + 1);
+      }}
+      tabIndex={0}
       role="region"
       aria-roledescription="carrossel"
-      aria-label="Fotos do evento"
+      aria-label="Fotos dos prêmios entregues"
     >
-      <div className="gn-carousel-track" style={{ transform: `translateX(-${index * 100}%)` }}>
-        {slides.map((s, i) => (
-          <figure key={s.url + i} className="gn-carousel-slide" aria-hidden={i !== index}>
-            <img src={s.url} alt={s.caption || `Foto ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} draggable={false} />
-            {s.caption && <figcaption>{s.caption}</figcaption>}
-          </figure>
-        ))}
+      <span className="gn-corner tl" aria-hidden="true" />
+      <span className="gn-corner tr" aria-hidden="true" />
+      <span className="gn-corner bl" aria-hidden="true" />
+      <span className="gn-corner br" aria-hidden="true" />
+
+      {slides.map((s, i) => (
+        <figure
+          key={s.url + i}
+          className={`gn-carousel-slide ${i === index ? 'active' : ''}`}
+          aria-hidden={i !== index}
+          onClick={() => i === index && onSlideClick?.(s)}
+          style={{ cursor: onSlideClick ? 'zoom-in' : 'default' }}
+        >
+          {near(i) && (
+            <>
+              {/* Fundo desfocado + foto inteira por cima: fotos em pé ou deitadas nunca ficam cortadas */}
+              <img className="gn-slide-bg" src={s.url} alt="" aria-hidden="true" draggable={false} />
+              <img className="gn-slide-img" src={s.url} alt={s.caption || `Foto ${i + 1}`} draggable={false} />
+            </>
+          )}
+          {s.caption && <figcaption>{s.caption}</figcaption>}
+        </figure>
+      ))}
+
+      <div className="gn-carousel-counter" aria-hidden="true">
+        REPLAY / {pad(index + 1)} <span>de {pad(count)}</span>
       </div>
 
       {count > 1 && (
@@ -79,19 +116,7 @@ export const PhotoCarousel: React.FC<PhotoCarouselProps> = ({ slides, intervalMs
           <button className="gn-carousel-arrow right" onClick={() => go(index + 1)} aria-label="Próxima foto">
             <ChevronRight size={26} />
           </button>
-          <div className="gn-carousel-dots">
-            {slides.map((_, i) => (
-              <button
-                key={i}
-                className={`gn-dot ${i === index ? 'active' : ''}`}
-                onClick={() => go(i)}
-                aria-label={`Ir para a foto ${i + 1}`}
-              />
-            ))}
-          </div>
-          {!paused && (
-            <div key={index} className="gn-carousel-progress" style={{ animationDuration: `${intervalMs}ms` }} />
-          )}
+          {!paused && <div key={index} className="gn-carousel-progress" style={{ animationDuration: `${intervalMs}ms` }} />}
         </>
       )}
     </div>

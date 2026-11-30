@@ -4,6 +4,7 @@ import { useEvent } from '../../context/EventContext';
 import { dbManager } from '../../services/database';
 import type { EventPhoto, Prize, RaffleWithDetails, WinnerShowcase } from '../../services/database';
 import ImageUploader from '../../components/ImageUploader';
+import MultiPhotoUploader from '../../components/MultiPhotoUploader';
 
 interface ShowcaseProps {
   setView: (view: string) => void;
@@ -26,8 +27,7 @@ export const Showcase: React.FC<ShowcaseProps> = ({ setView }) => {
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [raffles, setRaffles] = useState<RaffleWithDetails[]>([]);
   const [photos, setPhotos] = useState<EventPhoto[]>([]);
-  const [newPhoto, setNewPhoto] = useState('');
-  const [newPhotoCaption, setNewPhotoCaption] = useState('');
+  const [batchCaption, setBatchCaption] = useState('');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -127,20 +127,27 @@ export const Showcase: React.FC<ShowcaseProps> = ({ setView }) => {
     }
   };
 
-  const handleAddPhoto = async () => {
-    if (!newPhoto) return;
-    try {
-      await dbManager.db.addEventPhoto({
-        event_id: activeEvent.id,
-        photo_url: newPhoto,
-        caption: newPhotoCaption.trim() || null
-      });
-      setNewPhoto('');
-      setNewPhotoCaption('');
-      notify('success', 'Foto adicionada ao carrossel!');
+  // Salva cada foto no carrossel assim que o envio dela termina
+  // (se alguma falhar, as que já subiram continuam salvas).
+  const handleUploadedPhoto = async (url: string) => {
+    await dbManager.db.addEventPhoto({
+      event_id: activeEvent.id,
+      photo_url: url,
+      caption: batchCaption.trim() || null
+    });
+  };
+
+  const handleBatchFinished = ({ ok, failed }: { ok: number; failed: number }) => {
+    if (ok > 0) {
+      notify(
+        failed > 0 ? 'error' : 'success',
+        failed > 0
+          ? `${ok} foto(s) adicionada(s). ${failed} com erro: use o botão de tentar de novo.`
+          : `${ok} foto(s) adicionada(s) ao carrossel!`
+      );
       load();
-    } catch (err) {
-      notify('error', 'Erro ao adicionar foto: ' + (err as Error).message);
+    } else if (failed > 0) {
+      notify('error', 'Nenhuma foto foi enviada. Veja o motivo na lista abaixo.');
     }
   };
 
@@ -195,30 +202,39 @@ export const Showcase: React.FC<ShowcaseProps> = ({ setView }) => {
 
       <div className="card" style={{ marginBottom: '2rem' }}>
         <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <Camera size={18} className="neon-icon-cyan" /> Fotos do carrossel da página inicial ({photos.length})
+          <Camera size={18} className="neon-icon-cyan" /> Fotos dos prêmios entregues ({photos.length})
         </h3>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-          Passam sozinhas a cada 3 segundos. Sem fotos aqui, o carrossel usa as fotos dos prêmios e dos ganhadores.
+          Essas fotos passam sozinhas, como um carrossel, na página inicial. Os prêmios que ainda vão ser sorteados
+          aparecem automaticamente com a foto do cadastro de prêmios.
         </p>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <ImageUploader label="Nova foto" value={newPhoto} onChange={setNewPhoto} />
-          <div className="form-group" style={{ flex: '1 1 220px' }}>
-            <label className="form-label">Legenda (opcional)</label>
-            <input type="text" className="form-control" value={newPhotoCaption} maxLength={120} onChange={e => setNewPhotoCaption(e.target.value)} />
-          </div>
-          <button className="btn btn-primary" style={{ marginBottom: '1rem' }} disabled={!newPhoto} onClick={handleAddPhoto}>
-            <Plus size={16} /> Adicionar
-          </button>
+
+        <div className="form-group" style={{ maxWidth: 420 }}>
+          <label className="form-label">Legenda para as próximas fotos (opcional)</label>
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Ex: Entrega dos prêmios da GameNight de Novembro"
+            value={batchCaption}
+            maxLength={120}
+            onChange={e => setBatchCaption(e.target.value)}
+          />
         </div>
+
+        <MultiPhotoUploader onUploaded={handleUploadedPhoto} onBatchFinished={handleBatchFinished} />
+
         {photos.length > 0 && (
-          <div className="gn-thumb-row">
-            {photos.map(ph => (
-              <div key={ph.id} className="gn-thumb">
-                <img src={ph.photo_url} alt={ph.caption || 'Foto do carrossel'} />
-                <button type="button" onClick={() => handleDeletePhoto(ph.id)} aria-label="Remover foto" title="Remover">&times;</button>
-              </div>
-            ))}
-          </div>
+          <>
+            <h4 style={{ margin: '1.5rem 0 0.25rem', fontSize: '0.95rem' }}>Já no carrossel</h4>
+            <div className="gn-thumb-row">
+              {photos.map(ph => (
+                <div key={ph.id} className="gn-thumb" title={ph.caption || undefined}>
+                  <img src={ph.photo_url} alt={ph.caption || 'Foto do carrossel'} loading="lazy" />
+                  <button type="button" onClick={() => handleDeletePhoto(ph.id)} aria-label="Remover foto" title="Remover">&times;</button>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 

@@ -6,11 +6,20 @@ React + TypeScript + Vite, banco e login no Supabase, hospedagem no Netlify.
 
 | Quem | O que acessa |
 |---|---|
-| Visitante (sem login) | Página pública: prêmios (com foto) e galeria de ganhadores (foto + nome de exibição + prêmio) |
+| Visitante (sem login) | Página pública: prêmios em jogo (foto vem do cadastro de prêmios), carrossel automático dos prêmios já entregues e galeria de ganhadores |
 | Administrador (login + senha) | Painel completo: participantes (nome, telefone, CPF, e-mail), sorteios, histórico, prêmios, galeria pública |
 
 A proteção real está no banco (`supabase_setup.sql`, regras RLS): os cadastros só são
 entregues a quem estiver na tabela `admins`. Esconder telas no site não bastaria.
+
+## Fotos
+
+- **Prêmios em jogo**: a foto é a que você anexa em *Prêmios* (cadastro do prêmio).
+- **Prêmios já entregues (carrossel)**: em *Galeria e Fotos* → arraste ou escolha várias fotos de uma vez.
+  O site reduz cada foto no navegador antes de enviar, então não há limite de tamanho para a foto original.
+  As fotos dos ganhadores publicados também entram no carrossel.
+- Tempo de cada foto no carrossel: constante `CAROUSEL_INTERVAL_MS` em `src/views/Public/PublicHome.tsx` (3000 = 3 s).
+- Para remover o limite de 5 MB do bucket em um banco já criado, rode `supabase_setup.sql` de novo.
 
 ## Configuração do Supabase (uma vez)
 
