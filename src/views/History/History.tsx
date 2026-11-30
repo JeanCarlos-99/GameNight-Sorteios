@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useEvent } from '../../context/EventContext';
 import { dbManager } from '../../services/database';
-import type { Participant, RaffleWithDetails } from '../../services/database';
-import { History as HistoryIcon, Calendar, Search, Users, ShieldCheck } from 'lucide-react';
+import type { Participant, RaffleWithDetails, WinnerShowcase } from '../../services/database';
+import { suggestPublicName } from '../../services/publicName';
+import { History as HistoryIcon, Calendar, Search, Users, ShieldCheck, Globe, EyeOff, Gift } from 'lucide-react';
 
 export const History: React.FC = () => {
   const { activeEvent } = useEvent();
@@ -15,13 +16,26 @@ export const History: React.FC = () => {
   const [loadingAudit, setLoadingAudit] = useState(false);
   const [auditSearch, setAuditSearch] = useState('');
 
+  // Publicação na página pública
+  const [published, setPublished] = useState<WinnerShowcase[]>([]);
+  const [publishing, setPublishing] = useState<RaffleWithDetails | null>(null);
+  const [publicName, setPublicName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const flash = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    setTimeout(() => setMessage(null), 5000);
+  };
+
   const loadHistory = async () => {
     if (!activeEvent) return;
     try {
       setLoading(true);
       const db = dbManager.db;
-      const list = await db.listRaffles(activeEvent.id);
+      const [list, shown] = await Promise.all([db.listRaffles(activeEvent.id), db.listShowcase(activeEvent.id)]);
       setRaffles(list);
+      setPublished(shown);
     } catch (err) {
       console.error('Erro ao listar histórico de sorteios:', err);
     } finally {
@@ -47,6 +61,53 @@ export const History: React.FC = () => {
       console.error('Erro ao puxar auditoria de participantes:', err);
     } finally {
       setLoadingAudit(false);
+    }
+  };
+
+  const publishedFor = (raffleId: string) => published.find(w => w.raffle_id === raffleId);
+
+  const openPublish = (r: RaffleWithDetails) => {
+    setPublicName(r.winner ? suggestPublicName(r.winner.participant.name) : '');
+    setPublishing(r);
+  };
+
+  const confirmPublish = async () => {
+    if (!publishing || !publishing.winner || !activeEvent) return;
+    if (!publicName.trim()) {
+      flash('error', 'Informe o nome que vai aparecer no site.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await dbManager.db.addShowcase({
+        event_id: activeEvent.id,
+        raffle_id: publishing.id,
+        prize_id: publishing.prize_id,
+        prize_name: publishing.prize?.name || null,
+        winner_name: publicName.trim(),
+        drawn_at: publishing.winner.drawn_at || publishing.created_at,
+        photo_url: null,
+        caption: null
+      });
+      setPublishing(null);
+      flash('success', 'Sorteio publicado na página pública!');
+      await loadHistory();
+    } catch (err) {
+      flash('error', 'Não foi possível publicar: ' + (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unpublish = async (raffleId: string) => {
+    const item = publishedFor(raffleId);
+    if (!item || !window.confirm('Retirar este sorteio da página pública?')) return;
+    try {
+      await dbManager.db.deleteShowcase(item.id);
+      flash('success', 'Sorteio retirado da página pública.');
+      await loadHistory();
+    } catch (err) {
+      flash('error', 'Não foi possível retirar: ' + (err as Error).message);
     }
   };
 
@@ -76,9 +137,16 @@ export const History: React.FC = () => {
           Histórico de Sorteios
         </h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-          Consulte o registro permanente de auditoria de todos os sorteios efetuados.
+          Consulte o registro permanente de auditoria de todos os sorteios efetuados. Use a coluna
+          "Página pública" para escolher quais sorteios os visitantes podem ver.
         </p>
       </div>
+
+      {message && (
+        <div className={`alert-box ${message.type === 'error' ? 'error' : ''}`} style={{ marginBottom: '1rem', ...(message.type === 'success' ? { padding: '0.65rem 0.9rem', borderRadius: 8, border: '1px solid var(--accent-green)', background: 'rgba(16,185,129,0.1)', color: 'var(--accent-green)', fontSize: '0.85rem' } : {}) }}>
+          <span>{message.text}</span>
+        </div>
+      )}
 
       {/* Lista */}
       {loading ? (
@@ -101,12 +169,14 @@ export const History: React.FC = () => {
                 <th>Participantes</th>
                 <th>Ganhador</th>
                 <th>Data e Horário</th>
+                <th style={{ width: '150px', textAlign: 'center' }}>Página pública</th>
                 <th style={{ width: '120px', textAlign: 'center' }}>Auditoria</th>
               </tr>
             </thead>
             <tbody>
               {raffles.map(r => {
-                const formattedDate = new Date(r.created_at).toLocaleString('pt-BR', {
+                const isPublished = !!publishedFor(r.id);
+                const formattedDate = new Date(r.winner?.drawn_at || r.created_at).toLocaleString('pt-BR', {
                   day: '2-digit',
                   month: '2-digit',
                   year: 'numeric',
@@ -144,6 +214,21 @@ export const History: React.FC = () => {
                     </td>
                     <td>
                       <div style={{ display: 'flex', justifyContent: 'center' }}>
+                        {!r.winner ? (
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Sem ganhador</span>
+                        ) : isPublished ? (
+                          <button className="btn btn-secondary btn-sm" style={{ border: '1px solid var(--accent-green)', color: 'var(--accent-green)' }} onClick={() => unpublish(r.id)} title="Clique para retirar da página pública">
+                            <EyeOff size={12} /> Publicado · Retirar
+                          </button>
+                        ) : (
+                          <button className="btn btn-primary btn-sm" onClick={() => openPublish(r)}>
+                            <Globe size={12} /> Publicar
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', justifyContent: 'center' }}>
                         <button 
                           className="btn btn-secondary btn-sm"
                           style={{ border: '1px solid var(--accent-purple)' }}
@@ -158,6 +243,53 @@ export const History: React.FC = () => {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Modal: publicar na página pública */}
+      {publishing && publishing.winner && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '520px' }}>
+            <div className="modal-header">
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Globe size={20} className="neon-icon-cyan" /> Publicar na página pública
+              </h3>
+              <button className="close-btn" onClick={() => setPublishing(null)}>&times;</button>
+            </div>
+            <div className="modal-body">
+              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
+                <div style={{ width: 84, height: 84, flex: 'none', borderRadius: 10, overflow: 'hidden', background: 'var(--bg-input)', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {publishing.prize?.image_url ? (
+                    <img src={publishing.prize.image_url} alt={publishing.prize.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <Gift size={28} style={{ opacity: 0.4 }} />
+                  )}
+                </div>
+                <div>
+                  <strong>{publishing.prize?.name}</strong>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                    {new Date(publishing.winner.drawn_at || publishing.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+                  </div>
+                  {!publishing.prize?.image_url && (
+                    <div style={{ fontSize: '0.75rem', color: 'var(--accent-red)', marginTop: '0.2rem' }}>
+                      Este prêmio está sem foto no cadastro. Adicione em Prêmios para ela aparecer.
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Nome do ganhador que aparece no site</label>
+                <input type="text" className="form-control" value={publicName} maxLength={80} onChange={e => setPublicName(e.target.value)} />
+                <small style={{ color: 'var(--text-muted)' }}>
+                  Sugerimos só o primeiro nome e a inicial do sobrenome, por privacidade. Você pode editar. Telefone, CPF e e-mail nunca são exibidos.
+                </small>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setPublishing(null)} disabled={busy}>Cancelar</button>
+              <button className="btn btn-primary" onClick={confirmPublish} disabled={busy}>{busy ? 'Publicando...' : 'Publicar'}</button>
+            </div>
+          </div>
         </div>
       )}
 

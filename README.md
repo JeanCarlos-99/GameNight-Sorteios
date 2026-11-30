@@ -21,6 +21,12 @@ entregues a quem estiver na tabela `admins`. Esconder telas no site não bastari
 - Tempo de cada foto no carrossel: constante `CAROUSEL_INTERVAL_MS` em `src/views/Public/PublicHome.tsx` (3000 = 3 s).
 - Para remover o limite de 5 MB do bucket em um banco já criado, rode `supabase_setup.sql` de novo.
 
+## Publicar sorteios na página pública
+
+Em *Histórico*, cada sorteio com ganhador tem o botão **Publicar** (e **Retirar**). Na página pública ele aparece
+em "Sorteios realizados" com a foto do prêmio (do cadastro de prêmios), o nome do ganhador, a data e a hora.
+Se der erro de coluna ou de "Bucket not found", rode `supabase_atualizacao_fotos_e_historico.sql` no SQL Editor.
+
 ## Configuração do Supabase (uma vez)
 
 1. Supabase → SQL Editor → cole e rode `supabase_setup.sql` (pode rodar em banco já existente).

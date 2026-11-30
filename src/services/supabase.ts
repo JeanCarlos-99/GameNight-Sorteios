@@ -403,6 +403,12 @@ export class SupabaseDatabaseProvider implements DatabaseProvider {
       .upload(path, file, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
 
     if (error) {
+      if (/bucket not found/i.test(error.message)) {
+        throw new Error(
+          'O armazenamento de fotos ainda não foi criado no Supabase (bucket "gallery"). ' +
+          'Rode o arquivo supabase_atualizacao_fotos_e_historico.sql no SQL Editor e tente de novo.'
+        );
+      }
       throw new Error('Não foi possível enviar a foto: ' + error.message);
     }
     const { data } = this.client.storage.from('gallery').getPublicUrl(path);

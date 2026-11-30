@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Gamepad2, Gift, Trophy, ShieldAlert, ArrowLeft, PartyPopper, Camera, ExternalLink, MessageCircle, AtSign, X } from 'lucide-react';
+import { Gamepad2, Gift, Trophy, ShieldAlert, ArrowLeft, PartyPopper, Camera, CalendarDays, ExternalLink, MessageCircle, AtSign, X } from 'lucide-react';
 import { useEvent } from '../../context/EventContext';
 import { dbManager } from '../../services/database';
 import type { EventPhoto, Prize, WinnerShowcase } from '../../services/database';
@@ -81,19 +81,32 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
   }, [zoom]);
 
   const available = useMemo(() => prizes.filter(isAvailable), [prizes]);
-  const drawn = useMemo(() => prizes.filter(p => !isAvailable(p)), [prizes]);
 
-  // Ganhador publicado para cada prêmio já sorteado (quando houver)
-  const winnersByPrize = useMemo(() => {
-    const map: Record<string, WinnerShowcase[]> = {};
-    showcase.forEach(w => {
-      if (w.prize_id) (map[w.prize_id] ||= []).push(w);
-    });
-    return map;
-  }, [showcase]);
+  // Sorteios publicados pelo admin (Histórico → Publicar), do mais recente para o mais antigo.
+  // A foto vem do cadastro do prêmio (image_url).
+  const results = useMemo(() => {
+    const byId = new Map(prizes.map(p => [p.id, p]));
+    return showcase
+      .map(w => ({
+        id: w.id,
+        winner: w.winner_name,
+        prizeName: w.prize_name || (w.prize_id ? byId.get(w.prize_id)?.name : '') || 'Prêmio',
+        image: (w.prize_id ? byId.get(w.prize_id)?.image_url : undefined) || w.photo_url || null,
+        when: w.drawn_at || w.created_at,
+        caption: w.caption
+      }))
+      .sort((x, y) => y.when.localeCompare(x.when));
+  }, [showcase, prizes]);
 
-  // Carrossel = fotos dos prêmios JÁ ENTREGUES: as que o admin anexou + as fotos dos ganhadores publicados.
-  // (Os prêmios que ainda vão ser sorteados aparecem na seção de prêmios, com a foto do cadastro.)
+  const formatWhen = (iso: string) => {
+    const d = new Date(iso);
+    const date = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `${date} às ${time}`;
+  };
+
+  // Carrossel = fotos das entregas que o admin anexou (+ fotos avulsas de ganhadores, se houver).
+  // Os prêmios que ainda vão ser sorteados aparecem na seção de prêmios, com a foto do cadastro.
   const slides: CarouselSlide[] = useMemo(() => {
     const list: CarouselSlide[] = photos.map(p => ({ url: p.photo_url, caption: p.caption }));
     showcase.forEach(w => {
@@ -107,34 +120,26 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  const renderPrizeCard = (p: Prize, done: boolean, i: number) => {
-    const winners = winnersByPrize[p.id] || [];
-    return (
-      <article key={p.id} className={`gn-card ${done ? 'gn-card-done' : ''}`}>
-        <div
-          className="gn-card-photo"
-          onClick={() => p.image_url && setZoom({ url: p.image_url, caption: p.name })}
-          style={{ cursor: p.image_url ? 'zoom-in' : 'default' }}
-        >
-          {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <Gift size={44} className="gn-card-placeholder" />}
-          <span className="gn-card-num">{num(i + 1)}</span>
-          <span className={`gn-card-badge ${done ? 'done' : 'open'}`}>{done ? 'Já sorteado' : 'Disponível'}</span>
-        </div>
-        <div className="gn-card-body">
-          <h4>{p.name}</h4>
-          {p.description && <p>{p.description}</p>}
-          {!done && (
-            <span className="gn-card-meta">
-              <Gift size={13} /> {p.quantity} {p.quantity === 1 ? 'unidade restante' : 'unidades restantes'}
-            </span>
-          )}
-          {done && winners.length > 0 && (
-            <span className="gn-card-prize"><Trophy size={13} /> Ganhou: {winners.map(w => w.winner_name).join(', ')}</span>
-          )}
-        </div>
-      </article>
-    );
-  };
+  const renderPrizeCard = (p: Prize, i: number) => (
+    <article key={p.id} className="gn-card">
+      <div
+        className="gn-card-photo"
+        onClick={() => p.image_url && setZoom({ url: p.image_url, caption: p.name })}
+        style={{ cursor: p.image_url ? 'zoom-in' : 'default' }}
+      >
+        {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <Gift size={44} className="gn-card-placeholder" />}
+        <span className="gn-card-num">{num(i + 1)}</span>
+        <span className="gn-card-badge open">Disponível</span>
+      </div>
+      <div className="gn-card-body">
+        <h4>{p.name}</h4>
+        {p.description && <p>{p.description}</p>}
+        <span className="gn-card-meta">
+          <Gift size={13} /> {p.quantity} {p.quantity === 1 ? 'unidade' : 'unidades'}
+        </span>
+      </div>
+    </article>
+  );
 
   return (
     <div className="gn-public">
@@ -152,8 +157,8 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
         {activeEvent && (
           <nav className="gn-public-nav" aria-label="Seções">
             <button onClick={() => scrollTo('premios')}>Prêmios</button>
-            {slides.length > 0 && <button onClick={() => scrollTo('entregues')}>Entregues</button>}
-            <button onClick={() => scrollTo('ganhadores')}>Ganhadores</button>
+            <button onClick={() => scrollTo('sorteios')}>Sorteios</button>
+            {slides.length > 0 && <button onClick={() => scrollTo('fotos')}>Fotos</button>}
           </nav>
         )}
 
@@ -199,21 +204,16 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
               <span className="gn-hero-kicker"><PartyPopper size={14} /> Press start</span>
               <p className="gn-hero-eyebrow">// Sorteios Game Night</p>
               <h2>{activeEvent.name}</h2>
-              <p>A sorte também faz parte do jogo. Veja os prêmios que estão em jogo e quem já levou o seu para casa.</p>
+              <p>Veja os prêmios que estão em jogo e os resultados dos sorteios que já aconteceram.</p>
 
               <div className="gn-stats">
-                <div className="gn-stat"><strong>{num(available.length)}</strong><span>Em jogo</span></div>
-                <div className="gn-stat"><strong>{num(drawn.length)}</strong><span>Já sorteados</span></div>
-                <div className="gn-stat"><strong>{num(showcase.length)}</strong><span>Ganhadores</span></div>
+                <div className="gn-stat"><strong>{num(available.length)}</strong><span>Prêmios em jogo</span></div>
+                <div className="gn-stat"><strong>{num(results.length)}</strong><span>Sorteios realizados</span></div>
               </div>
 
               <div className="gn-hero-actions">
                 <button className="btn btn-primary" onClick={() => scrollTo('premios')}><Gift size={16} /> Ver prêmios</button>
-                {slides.length > 0 ? (
-                  <button className="btn btn-secondary" onClick={() => scrollTo('entregues')}><Camera size={16} /> Ver entregas</button>
-                ) : (
-                  <button className="btn btn-secondary" onClick={() => scrollTo('ganhadores')}><Trophy size={16} /> Ver ganhadores</button>
-                )}
+                <button className="btn btn-secondary" onClick={() => scrollTo('sorteios')}><Trophy size={16} /> Ver sorteios realizados</button>
               </div>
             </section>
 
@@ -227,14 +227,43 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
                   {prizes.length === 0 ? 'Os prêmios serão divulgados em breve.' : 'Todos os prêmios já foram sorteados!'}
                 </div>
               ) : (
-                <div className="gn-card-grid">{available.map((p, i) => renderPrizeCard(p, false, i))}</div>
+                <div className="gn-card-grid">{available.map((p, i) => renderPrizeCard(p, i))}</div>
+              )}
+            </section>
+
+            <section className="gn-section" id="sorteios">
+              <p className="gn-eyebrow">// Resultados</p>
+              <h3 className="gn-section-title"><Trophy size={20} className="neon-icon-yellow" /> Sorteios realizados <em>{results.length}</em></h3>
+              {results.length === 0 ? (
+                <div className="gn-public-empty">Os resultados aparecem aqui depois de cada sorteio.</div>
+              ) : (
+                <div className="gn-card-grid">
+                  {results.map(r => (
+                    <article key={r.id} className="gn-card gn-card-winner">
+                      <div
+                        className="gn-card-photo"
+                        onClick={() => r.image && setZoom({ url: r.image, caption: r.prizeName })}
+                        style={{ cursor: r.image ? 'zoom-in' : 'default' }}
+                      >
+                        {r.image ? <img src={r.image} alt={r.prizeName} loading="lazy" /> : <Gift size={44} className="gn-card-placeholder" />}
+                        <span className="gn-card-badge winner"><Trophy size={11} /> Sorteado</span>
+                      </div>
+                      <div className="gn-card-body">
+                        <h4>{r.prizeName}</h4>
+                        <span className="gn-result-winner"><Trophy size={14} /> {r.winner}</span>
+                        <span className="gn-result-when"><CalendarDays size={13} /> {formatWhen(r.when)}</span>
+                        {r.caption && <p>{r.caption}</p>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
               )}
             </section>
 
             {slides.length > 0 && (
-              <section className="gn-section" id="entregues">
+              <section className="gn-section" id="fotos">
                 <p className="gn-eyebrow">// Replay</p>
-                <h3 className="gn-section-title"><Camera size={20} className="neon-icon-cyan" /> Prêmios já entregues <em>{slides.length}</em></h3>
+                <h3 className="gn-section-title"><Camera size={20} className="neon-icon-cyan" /> Fotos das entregas <em>{slides.length}</em></h3>
                 <PhotoCarousel
                   slides={slides}
                   intervalMs={CAROUSEL_INTERVAL_MS}
@@ -242,42 +271,6 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
                 />
               </section>
             )}
-
-            {drawn.length > 0 && (
-              <section className="gn-section">
-                <p className="gn-eyebrow">// Game over (para eles)</p>
-                <h3 className="gn-section-title"><Trophy size={20} className="neon-icon-yellow" /> Prêmios já sorteados <em>{drawn.length}</em></h3>
-                <div className="gn-card-grid">{drawn.map((p, i) => renderPrizeCard(p, true, i))}</div>
-              </section>
-            )}
-
-            <section className="gn-section" id="ganhadores">
-              <p className="gn-eyebrow">// Hall da fama</p>
-              <h3 className="gn-section-title"><Trophy size={20} className="neon-icon-yellow" /> Ganhadores <em>{showcase.length}</em></h3>
-              {showcase.length === 0 ? (
-                <div className="gn-public-empty">Os ganhadores aparecerão aqui depois dos sorteios.</div>
-              ) : (
-                <div className="gn-card-grid">
-                  {showcase.map(w => (
-                    <article key={w.id} className="gn-card gn-card-winner">
-                      <div
-                        className="gn-card-photo"
-                        onClick={() => w.photo_url && setZoom({ url: w.photo_url, caption: w.winner_name })}
-                        style={{ cursor: w.photo_url ? 'zoom-in' : 'default' }}
-                      >
-                        {w.photo_url ? <img src={w.photo_url} alt={`Ganhador: ${w.winner_name}`} loading="lazy" /> : <Trophy size={44} className="gn-card-placeholder" />}
-                        <span className="gn-card-badge winner"><Trophy size={11} /> Ganhador</span>
-                      </div>
-                      <div className="gn-card-body">
-                        <h4>{w.winner_name}</h4>
-                        {w.prize_name && <span className="gn-card-prize"><Gift size={13} /> {w.prize_name}</span>}
-                        {w.caption && <p>{w.caption}</p>}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
 
             <section className="gn-cta">
               <p className="gn-eyebrow">// Ready for the next round?</p>

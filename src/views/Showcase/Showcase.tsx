@@ -5,19 +5,11 @@ import { dbManager } from '../../services/database';
 import type { EventPhoto, Prize, RaffleWithDetails, WinnerShowcase } from '../../services/database';
 import ImageUploader from '../../components/ImageUploader';
 import MultiPhotoUploader from '../../components/MultiPhotoUploader';
+import { suggestPublicName } from '../../services/publicName';
 
 interface ShowcaseProps {
   setView: (view: string) => void;
 }
-
-// Por privacidade, sugere só "Nome S." a partir do nome completo do cadastro.
-// O admin pode editar antes de publicar.
-const suggestPublicName = (full: string): string => {
-  const clean = full.replace(/"[^"]*"/g, ' ').replace(/\s+/g, ' ').trim();
-  const parts = clean.split(' ');
-  if (parts.length <= 1) return clean;
-  return `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`;
-};
 
 const emptyForm = { winner_name: '', prize_id: '', prize_name: '', photo_url: '', caption: '' };
 

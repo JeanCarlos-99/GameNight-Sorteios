@@ -80,6 +80,9 @@ export interface WinnerShowcase {
   winner_name: string;
   photo_url?: string | null;
   caption?: string | null;
+  // Quando veio do Histórico: de qual sorteio é e quando foi sorteado
+  raffle_id?: string | null;
+  drawn_at?: string | null;
   created_at: string;
 }
 

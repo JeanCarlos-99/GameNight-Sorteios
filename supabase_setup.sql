@@ -92,6 +92,11 @@ CREATE TABLE IF NOT EXISTS public.winner_showcase (
 
 CREATE INDEX IF NOT EXISTS idx_showcase_event ON public.winner_showcase(event_id);
 
+-- Publicação a partir do Histórico: guarda de qual sorteio veio e quando foi sorteado
+ALTER TABLE public.winner_showcase ADD COLUMN IF NOT EXISTS raffle_id UUID REFERENCES public.raffles(id) ON DELETE CASCADE;
+ALTER TABLE public.winner_showcase ADD COLUMN IF NOT EXISTS drawn_at TIMESTAMP WITH TIME ZONE;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_showcase_raffle ON public.winner_showcase(raffle_id) WHERE raffle_id IS NOT NULL;
+
 -- 7b. Fotos do carrossel da página inicial (escolhidas pelo admin)
 CREATE TABLE IF NOT EXISTS public.event_photos (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
