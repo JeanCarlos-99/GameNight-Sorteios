@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Gamepad2, Gift, Trophy, ShieldAlert, ArrowLeft, PartyPopper, Camera, CalendarDays, ExternalLink, MessageCircle, AtSign, X } from 'lucide-react';
+import { Gamepad2, Gift, Trophy, ShieldAlert, ArrowLeft, Camera, CalendarDays, ExternalLink, MessageCircle, AtSign, X, Swords, Users, Zap, Radio, Ticket } from 'lucide-react';
 import { useEvent } from '../../context/EventContext';
 import { dbManager } from '../../services/database';
 import type { EventPhoto, Prize, WinnerShowcase } from '../../services/database';
@@ -20,6 +20,23 @@ const LINKS = {
   whatsapp: 'https://wa.me/18997459460?text=' + encodeURIComponent('Olá! Tudo bem? Tenho interesse em participar do evento GameNight 🎮!')
 };
 
+// Fotos da 1ª edição (hospedadas no site do evento). Para usar arquivos próprios, troque pelas URLs/caminhos de /public.
+const ASSETS = 'https://gamenight018.lovable.app/__l5e/assets-v1/';
+const FIRST_EDITION = [
+  { url: ASSETS + '79e289f2-6f03-4683-af12-ae05269f7027/primeira-edicao-dsc09845.jpg', caption: 'Alegria em cada partida' },
+  { url: ASSETS + '54f394fa-708b-48e2-95fc-68c1d2f6ef59/primeira-edicao-dsc09182.jpg', caption: 'Diversão em boa companhia' },
+  { url: ASSETS + 'd778e2b3-4a53-46ae-adb0-b94eccb11da1/primeira-edicao-dsc00185.jpg', caption: 'Disputa na tela grande' },
+  { url: ASSETS + '08a4ea89-e98c-41de-bc7d-e3b49beae5f8/primeira-edicao-dsc09555.jpg', caption: 'Fliperama liberado' },
+  { url: ASSETS + '2e3b0a7a-854d-40c0-94e9-ebacce57625a/primeira-edicao-dsc00029.jpg', caption: 'Corrida sem freio' },
+  { url: ASSETS + '2ef6e4ba-be88-4f49-84f9-bc866ddbca2d/primeira-edicao-dsc09793.jpg', caption: 'Todo mundo no clima' }
+];
+
+const PILLARS = [
+  { icon: Swords, title: 'Competição na veia', text: 'Partidas, desafios e aquela vontade de jogar só mais uma.' },
+  { icon: Users, title: 'Amigos em cada player', text: 'Um encontro para jogar junto, torcer junto e criar novas histórias.' },
+  { icon: Zap, title: 'Energia sem pause', text: 'Games, música e uma atmosfera que merece ser vivida de perto.' }
+];
+
 // Tempo de cada foto no carrossel (em milissegundos). 3000 = 3 segundos; para trocar a cada 1 segundo, use 1000.
 const CAROUSEL_INTERVAL_MS = 3000;
 
@@ -36,6 +53,19 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState<{ url: string; caption?: string | null } | null>(null);
+
+  // Tela "Press start" curtinha na primeira visita da sessão
+  const [booting, setBooting] = useState(() => {
+    try { return sessionStorage.getItem('gn-booted') !== '1'; } catch { return true; }
+  });
+  useEffect(() => {
+    if (!booting) return;
+    const t = window.setTimeout(() => {
+      setBooting(false);
+      try { sessionStorage.setItem('gn-booted', '1'); } catch { /* ignora */ }
+    }, 1400);
+    return () => window.clearTimeout(t);
+  }, [booting]);
 
   useEffect(() => {
     if (!activeEvent) {
@@ -143,24 +173,31 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
 
   return (
     <div className="gn-public">
+      {booting && (
+        <div className="gn-boot" role="status" aria-label="Carregando">
+          <Gamepad2 size={44} className="neon-icon-pink" />
+          <strong>PRESS START</strong>
+          <div className="gn-boot-bar"><span /></div>
+        </div>
+      )}
       <div className="gn-bg-glow" aria-hidden="true" />
 
       <header className="gn-public-header">
-        <div className="gn-public-brand">
+        <button className="gn-public-brand" onClick={() => scrollTo('inicio')} aria-label="Ir para o início">
           <Gamepad2 size={28} className="neon-icon-pink" />
           <div>
-            <h1>GAME NIGHT</h1>
-            <span>Sorteios</span>
+            <span className="gn-brand-name">GAME NIGHT</span>
+            <span className="gn-brand-sub">Sorteios</span>
           </div>
-        </div>
+        </button>
 
-        {activeEvent && (
-          <nav className="gn-public-nav" aria-label="Seções">
-            <button onClick={() => scrollTo('premios')}>Prêmios</button>
-            <button onClick={() => scrollTo('sorteios')}>Sorteios</button>
-            {slides.length > 0 && <button onClick={() => scrollTo('fotos')}>Fotos</button>}
-          </nav>
-        )}
+        <nav className="gn-public-nav" aria-label="Seções">
+          <button onClick={() => scrollTo('sobre')}>O evento</button>
+          {activeEvent && <button onClick={() => scrollTo('premios')}>Prêmios</button>}
+          {activeEvent && <button onClick={() => scrollTo('sorteios')}>Sorteios</button>}
+          <button onClick={() => scrollTo('edicoes')}>Edições</button>
+          <button onClick={() => scrollTo('reserva')}>Próxima edição</button>
+        </nav>
 
         <div className="gn-public-header-actions">
           {events.length > 1 && (
@@ -175,8 +212,8 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
               ))}
             </select>
           )}
-          <a className="btn btn-secondary btn-sm gn-hide-mobile" href={LINKS.evento} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={14} /> O evento
+          <a className="btn btn-primary btn-sm gn-hide-mobile" href={LINKS.whatsapp} target="_blank" rel="noopener noreferrer">
+            <Ticket size={14} /> Reservar meu ingresso
           </a>
           {isAdmin ? (
             <button className="btn btn-secondary btn-sm" onClick={onBackToPanel}>
@@ -191,34 +228,104 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
       </header>
 
       <main className="gn-public-main">
+        {/* HERO */}
+        <section className="gn-hero" id="inicio">
+          <div className="gn-hero-copy">
+            <p className="gn-hero-eyebrow">// Onde os gamers se encontram!</p>
+            <h2>GAMENIGHT</h2>
+            <p className="gn-hero-tagline">A primeira foi inesquecível.<br />A próxima vai ser épica.</p>
+            <p className="gn-hero-text">
+              Veja os prêmios que estão em jogo, confira quem já levou o seu e reviva os melhores momentos da noite gamer de Dracena.
+            </p>
+
+            <div className="gn-hero-actions">
+              <a className="btn btn-primary" href={LINKS.whatsapp} target="_blank" rel="noopener noreferrer">
+                <Ticket size={16} /> Reservar meu ingresso
+              </a>
+              <button className="btn btn-secondary" onClick={() => scrollTo(activeEvent ? 'premios' : 'edicoes')}>
+                <Gift size={16} /> {activeEvent ? 'Ver prêmios' : 'Ver melhores momentos'}
+              </button>
+            </div>
+
+            {activeEvent && (
+              <div className="gn-stats">
+                <div className="gn-stat"><strong>{num(available.length)}</strong><span>Prêmios em jogo</span></div>
+                <div className="gn-stat"><strong>{num(results.length)}</strong><span>Sorteios realizados</span></div>
+              </div>
+            )}
+          </div>
+
+          <div className="gn-hero-visual" aria-hidden="false">
+            <figure className="gn-hero-photo main">
+              <img src={FIRST_EDITION[0].url} alt="Participante sorrindo com um controle na primeira edição do Game Night" />
+              <i className="gn-corner tl" /><i className="gn-corner tr" /><i className="gn-corner bl" /><i className="gn-corner br" />
+              <figcaption>REPLAY / 001</figcaption>
+            </figure>
+            <figure className="gn-hero-photo side a"><img src={FIRST_EDITION[3].url} alt="Duas pessoas jogando juntas em um fliperama" loading="lazy" /></figure>
+            <figure className="gn-hero-photo side b"><img src={FIRST_EDITION[4].url} alt="Participante jogando uma corrida de carros" loading="lazy" /></figure>
+            {activeEvent && <span className="gn-hero-chip"><Radio size={13} /> {activeEvent.name}</span>}
+          </div>
+        </section>
+
+        {/* SOBRE O EVENTO */}
+        <section className="gn-section" id="sobre">
+          <div className="gn-about">
+            <div>
+              <p className="gn-eyebrow">// Sobre o evento</p>
+              <h3 className="gn-big-title">Mais que jogar.<br />É viver o jogo.</h3>
+              <p className="gn-lead">
+                O Game Night é um encontro para quem ama videogame, boa competição e companhia melhor ainda. A primeira edição marcou o começo — e cada nova noite promete elevar o nível.
+              </p>
+              <a className="btn btn-secondary" href={LINKS.instagram} target="_blank" rel="noopener noreferrer">
+                <AtSign size={16} /> Acompanhe no Instagram
+              </a>
+            </div>
+            <div className="gn-pillars">
+              {PILLARS.map((p, i) => (
+                <article key={p.title} className="gn-pillar">
+                  <span className="gn-pillar-num">{num(i + 1)}</span>
+                  <p.icon size={22} className="gn-pillar-icon" />
+                  <div>
+                    <h4>{p.title}</h4>
+                    <p>{p.text}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* O JOGO CONTINUA */}
+        <section className="gn-section">
+          <p className="gn-eyebrow">// Game Night online</p>
+          <h3 className="gn-big-title small">O jogo continua</h3>
+          <div className="gn-online-grid">
+            <a className="gn-online-card" href={LINKS.campeonatos} target="_blank" rel="noopener noreferrer">
+              <Swords size={26} className="neon-icon-cyan" />
+              <h4>Lives e campeonatos</h4>
+              <p>A emoção de cada partida, ao vivo.</p>
+              <span className="gn-online-go">Acessar <ExternalLink size={14} /></span>
+            </a>
+            <button className="gn-online-card" onClick={() => scrollTo(activeEvent ? 'premios' : 'reserva')}>
+              <Gift size={26} className="neon-icon-pink" />
+              <h4>Sorteios Game Night</h4>
+              <p>A sorte também faz parte do jogo.</p>
+              <span className="gn-online-go">Ver prêmios</span>
+            </button>
+          </div>
+        </section>
+
+        {error && <div className="alert-box error" style={{ marginBottom: '1.5rem' }}><span>{error}</span></div>}
+
         {loadingEvents || loading ? (
           <div className="gn-public-empty gn-loading">LOADING...</div>
         ) : !activeEvent ? (
           <div className="gn-public-empty">
             <Trophy size={40} style={{ opacity: 0.3 }} />
-            <h3>Nenhum evento disponível no momento</h3>
+            <h3>Nenhum sorteio disponível no momento</h3>
           </div>
         ) : (
           <>
-            <section className="gn-hero">
-              <span className="gn-hero-kicker"><PartyPopper size={14} /> Press start</span>
-              <p className="gn-hero-eyebrow">// Sorteios Game Night</p>
-              <h2>{activeEvent.name}</h2>
-              <p>Veja os prêmios que estão em jogo e os resultados dos sorteios que já aconteceram.</p>
-
-              <div className="gn-stats">
-                <div className="gn-stat"><strong>{num(available.length)}</strong><span>Prêmios em jogo</span></div>
-                <div className="gn-stat"><strong>{num(results.length)}</strong><span>Sorteios realizados</span></div>
-              </div>
-
-              <div className="gn-hero-actions">
-                <button className="btn btn-primary" onClick={() => scrollTo('premios')}><Gift size={16} /> Ver prêmios</button>
-                <button className="btn btn-secondary" onClick={() => scrollTo('sorteios')}><Trophy size={16} /> Ver sorteios realizados</button>
-              </div>
-            </section>
-
-            {error && <div className="alert-box error" style={{ marginBottom: '1.5rem' }}><span>{error}</span></div>}
-
             <section className="gn-section" id="premios">
               <p className="gn-eyebrow">// Player 1 ready</p>
               <h3 className="gn-section-title"><Gift size={20} className="neon-icon-pink" /> Prêmios em jogo <em>{available.length}</em></h3>
@@ -271,25 +378,47 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
                 />
               </section>
             )}
-
-            <section className="gn-cta">
-              <p className="gn-eyebrow">// Ready for the next round?</p>
-              <h3>Seu lugar na próxima Game Night</h3>
-              <p>Chame a gente no WhatsApp para reservar seu ingresso e concorrer aos próximos prêmios.</p>
-              <div className="gn-hero-actions">
-                <a className="btn btn-primary" href={LINKS.whatsapp} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle size={16} /> Reservar meu ingresso
-                </a>
-                <a className="btn btn-secondary" href={LINKS.campeonatos} target="_blank" rel="noopener noreferrer">
-                  <Gamepad2 size={16} /> Lives e campeonatos
-                </a>
-                <a className="btn btn-secondary" href={LINKS.instagram} target="_blank" rel="noopener noreferrer">
-                  <AtSign size={16} /> Instagram
-                </a>
-              </div>
-            </section>
           </>
         )}
+
+        {/* EDIÇÕES */}
+        <section className="gn-section" id="edicoes">
+          <p className="gn-eyebrow">// Nossa história em fotos</p>
+          <h3 className="gn-big-title small">1ª edição — a noite que deu o start</h3>
+          <p className="gn-lead narrow">O primeiro encontro, as primeiras partidas e memórias que já fazem parte da história do Game Night. Toque nas fotos para ver de perto.</p>
+          <div className="gn-gallery">
+            {FIRST_EDITION.map((f, i) => (
+              <button key={f.url} className="gn-gallery-item" onClick={() => setZoom({ url: f.url, caption: f.caption })}>
+                <img src={f.url} alt={f.caption} loading="lazy" />
+                <span><b>1ª edição / {num(i + 1)}</b>{f.caption}</span>
+              </button>
+            ))}
+          </div>
+          <div className="gn-gallery-more">
+            <a className="btn btn-secondary" href={LINKS.evento} target="_blank" rel="noopener noreferrer">
+              <ExternalLink size={16} /> Ver todas as fotos no site do evento
+            </a>
+          </div>
+        </section>
+
+        {/* PRÓXIMA EDIÇÃO */}
+        <section className="gn-cta" id="reserva">
+          <p className="gn-eyebrow">// Ready for the next round?</p>
+          <h3>Seu lugar na próxima Game Night</h3>
+          <p>Não fique de fora do próximo capítulo. Chame a gente no WhatsApp para reservar seu ingresso e saber os detalhes.</p>
+          <div className="gn-hero-actions">
+            <a className="btn btn-primary" href={LINKS.whatsapp} target="_blank" rel="noopener noreferrer">
+              <MessageCircle size={16} /> Reservar meu ingresso
+            </a>
+            <a className="btn btn-secondary" href={LINKS.campeonatos} target="_blank" rel="noopener noreferrer">
+              <Gamepad2 size={16} /> Lives e campeonatos
+            </a>
+            <a className="btn btn-secondary" href={LINKS.instagram} target="_blank" rel="noopener noreferrer">
+              <AtSign size={16} /> Instagram
+            </a>
+          </div>
+          <small>Reserva e atendimento direto pelo WhatsApp</small>
+        </section>
       </main>
 
       <div className="gn-marquee" aria-hidden="true">
