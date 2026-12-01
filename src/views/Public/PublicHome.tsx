@@ -118,6 +118,9 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ isAdmin, onLoginClick, o
 
   return (
     <div className="gn-public">
+      {/* Foto de fundo: coloque o arquivo em public/wallpaper.jpg (veja public/LEIA-ME-wallpaper.txt) */}
+      <div className="gn-wallpaper" aria-hidden="true" />
+
       <header className="gn-public-header">
         <button className="gn-public-brand" onClick={() => scrollTo('inicio')} aria-label="Ir para o início">
           <Gamepad2 size={28} className="neon-icon-pink" />

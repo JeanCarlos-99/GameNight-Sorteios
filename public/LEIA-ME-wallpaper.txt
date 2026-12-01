@@ -1,0 +1,8 @@
+FOTO DE FUNDO DA TELA INICIAL
+
+1. Salve a foto nesta pasta (public) com o nome exato: wallpaper.jpg
+   (horizontal, de preferência 1920x1080 ou maior, abaixo de 500 KB para carregar rápido).
+2. Pronto: o site já usa o arquivo. Se ele não existir, a tela fica só com o fundo escuro.
+
+Para ajustar o quanto a foto aparece, abra src/styles/public.css e mude o valor
+de --gn-wallpaper-dim (0.86 por padrão). Menor = foto mais visível, maior = mais escura.
