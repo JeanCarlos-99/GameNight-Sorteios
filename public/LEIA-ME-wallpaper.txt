@@ -1,8 +1,12 @@
-FOTO DE FUNDO DA TELA INICIAL
+WALLPAPER DA PÁGINA PÚBLICA
 
+Já vem ativo: a arte gamer public/wallpaper.svg aparece no fundo da página pública.
+
+Para usar uma FOTO sua no lugar:
 1. Salve a foto nesta pasta (public) com o nome exato: wallpaper.jpg
-   (horizontal, de preferência 1920x1080 ou maior, abaixo de 500 KB para carregar rápido).
-2. Pronto: o site já usa o arquivo. Se ele não existir, a tela fica só com o fundo escuro.
+   (horizontal, de preferência 1920x1080 ou maior, abaixo de 500 KB).
+2. Pronto: a foto passa a ser usada sozinha. Para voltar à arte, apague o wallpaper.jpg.
+   Com uma foto cheia de detalhes, aumente --gn-wallpaper-dim (veja abaixo) para ela não ofuscar os textos.
 
-Para ajustar o quanto a foto aparece, abra src/styles/public.css e mude o valor
-de --gn-wallpaper-dim (0.86 por padrão). Menor = foto mais visível, maior = mais escura.
+Para ajustar o quanto a imagem aparece, abra src/styles/public.css e mude --gn-wallpaper-dim
+(0.5 por padrão). Menor = imagem mais visível, maior = mais escura.
